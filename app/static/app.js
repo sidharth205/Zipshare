@@ -42,10 +42,18 @@ const newShareResult = document.getElementById("new-share-result");
 const newShareUrlEl = document.getElementById("new-share-url");
 const copyShareBtn = document.getElementById("copy-share-btn");
 
+function triggerReveal(el) {
+  if (!el) return;
+  el.classList.remove("reveal");
+  void el.offsetWidth;
+  el.classList.add("reveal");
+}
+
 function showToast(message, isError = false) {
   toastEl.textContent = message;
   toastEl.classList.toggle("error", isError);
   toastEl.classList.remove("hidden");
+  triggerReveal(toastEl);
 }
 
 function hideToast() {
@@ -89,6 +97,9 @@ async function switchView(view) {
   navAnalyticsBtn.classList.toggle("active", view === "analytics");
   dashboardSection.classList.toggle("hidden", view !== "files");
   analyticsSection.classList.toggle("hidden", view !== "analytics");
+
+  const activeSection = view === "analytics" ? analyticsSection : dashboardSection;
+  triggerReveal(activeSection);
 
   if (view === "analytics") {
     await loadAnalytics();
@@ -182,10 +193,49 @@ unlimitedDownloadsEl.addEventListener("change", () => {
   maxDownloadsEl.disabled = unlimitedDownloadsEl.checked;
 });
 
+async function copyTextReliable(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {
+      // Fall back to execCommand below
+    }
+  }
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch (_) {
+    copied = false;
+  }
+  document.body.removeChild(ta);
+  return copied;
+}
+
 copyShareBtn.addEventListener("click", async () => {
   if (!newShareUrlEl.value) return;
-  await navigator.clipboard.writeText(newShareUrlEl.value);
-  showToast("Share link copied to clipboard.");
+  const ok = await copyTextReliable(newShareUrlEl.value);
+  if (ok) {
+    const prev = copyShareBtn.textContent;
+    copyShareBtn.textContent = "Copied";
+    copyShareBtn.classList.add("btn-copied");
+    showToast("Share link copied to clipboard.");
+    setTimeout(() => {
+      copyShareBtn.textContent = prev;
+      copyShareBtn.classList.remove("btn-copied");
+    }, 1600);
+  } else {
+    newShareUrlEl.focus();
+    newShareUrlEl.select();
+    showToast("Selected link — press Ctrl+C / Cmd+C to copy.", true);
+  }
 });
 
 async function loadFiles() {
@@ -246,6 +296,7 @@ async function openShareBuilder(fileId, fileName) {
   selectedFileLabel.textContent = `File: ${fileName}`;
   newShareResult.classList.add("hidden");
   shareBuilderCard.classList.remove("hidden");
+  triggerReveal(shareBuilderCard);
   await loadSharesForSelectedFile();
 }
 
@@ -353,6 +404,7 @@ shareCreateForm.addEventListener("submit", async (e) => {
     });
     newShareUrlEl.value = created.share_url;
     newShareResult.classList.remove("hidden");
+    triggerReveal(newShareResult);
     document.getElementById("share-password").value = "";
     showToast("Custom share link generated.");
     await loadSharesForSelectedFile();
@@ -382,9 +434,10 @@ async function loadAnalytics() {
         const badge = ev.allowed
           ? `<span class="badge badge-ok">Downloaded</span>`
           : `<span class="badge badge-bad">Blocked (${escapeHtml(ev.reason)})</span>`;
+        const ts = ev.occurred_at ?? ev.created_at;
         return `
           <tr>
-            <td class="muted">${new Date(ev.created_at).toLocaleString()}</td>
+            <td class="muted">${new Date(ts).toLocaleString()}</td>
             <td><strong>${escapeHtml(displayFile)}</strong></td>
             <td>
               <div>${escapeHtml(ev.client_label)}</div>
@@ -412,6 +465,7 @@ async function checkSessionAndLoad() {
       await switchView(activeView);
     } else {
       authSection.classList.remove("hidden");
+      triggerReveal(authSection);
       dashboardSection.classList.add("hidden");
       analyticsSection.classList.add("hidden");
       mainNav.classList.add("hidden");
