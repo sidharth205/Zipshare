@@ -7,16 +7,45 @@
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
+  <div class="floating-backdrop" aria-hidden="true">
+    <div class="float-chip chip-1">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+        <polyline points="17 8 12 3 7 8" />
+        <line x1="12" y1="3" x2="12" y2="15" />
+      </svg>
+    </div>
+    <div class="float-chip chip-2">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="11" width="18" height="11" rx="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      </svg>
+    </div>
+    <div class="float-chip chip-3">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+      </svg>
+    </div>
+    <div class="float-chip chip-4">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <line x1="18" y1="20" x2="18" y2="10" />
+        <line x1="12" y1="20" x2="12" y2="4" />
+        <line x1="6" y1="20" x2="6" y2="14" />
+      </svg>
+    </div>
+  </div>
+
   <main class="container">
     <header class="topbar">
       <div class="brand">
-        <svg class="brand-mark" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-          <rect x="2" y="2" width="32" height="32" rx="10" fill="#171c29" stroke="rgba(226,232,240,0.16)" />
-          <path d="M11.5 13.5H24.5L11.5 22.5H24.5" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        <svg class="brand-mark" viewBox="0 0 38 38" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="34" height="34" rx="11" fill="#e0f0fe" stroke="#2c4c7e" stroke-opacity="0.22" />
+          <path d="M12 14H26L12 24H26" stroke="#2c4c7e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
         <div>
           <h1>ZipShare</h1>
-          <p class="subtitle">Private S3 storage, custom links &amp; download analytics</p>
+          <p class="subtitle">Private S3 file links with rules &amp; live download insights</p>
         </div>
       </div>
 
@@ -44,23 +73,85 @@
 
     <div id="toast" class="toast hidden" role="status"></div>
 
-    <!-- Auth Section -->
-    <section id="auth-section" class="card auth-card">
-      <div class="tabs">
-        <button id="tab-login" type="button" class="tab active">Log in</button>
-        <button id="tab-register" type="button" class="tab">Register</button>
+    <!-- Landing View: Animated How It Works (Left) + Auth Card (Top Right) -->
+    <section id="auth-section" class="landing-grid reveal">
+      <div class="hero-panel">
+        <div class="pill-tag">How ZipShare Works</div>
+        <h2 class="hero-title">Share private files with time limits, caps &amp; clarity.</h2>
+        <p class="hero-copy">
+          Your files stay in a private S3 bucket while recipients download through controlled share links—no account needed on their side.
+        </p>
+
+        <div class="steps-grid">
+          <div class="step-tile">
+            <div class="step-icon tone-sky">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </div>
+            <h3>1. Upload Privately</h3>
+            <p>Store files directly in your private S3 bucket—never exposed publicly by default.</p>
+          </div>
+
+          <div class="step-tile">
+            <div class="step-icon tone-lavender">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="9" />
+                <polyline points="12 7 12 12 15 14" />
+              </svg>
+            </div>
+            <h3>2. Set Share Rules</h3>
+            <p>Pick an expiry time, download cap or unlimited toggle, password, custom filename, or note.</p>
+          </div>
+
+          <div class="step-tile">
+            <div class="step-icon tone-mint">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+              </svg>
+            </div>
+            <h3>3. Send One Link</h3>
+            <p>Share the generated link with anyone; they get a short-lived download URL only if rules pass.</p>
+          </div>
+
+          <div class="step-tile">
+            <div class="step-icon tone-peach">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="20" x2="18" y2="10" />
+                <line x1="12" y1="20" x2="12" y2="4" />
+                <line x1="6" y1="20" x2="6" y2="14" />
+              </svg>
+            </div>
+            <h3>4. Track Downloads</h3>
+            <p>Monitor total downloads, blocked attempts, and recipient browser/device activity anytime.</p>
+          </div>
+        </div>
       </div>
-      <form id="auth-form" class="stack">
-        <label class="field">
-          <span>Email</span>
-          <input id="auth-email" type="email" required placeholder="you@example.com" />
-        </label>
-        <label class="field">
-          <span>Password (8–72 chars)</span>
-          <input id="auth-password" type="password" required minlength="8" maxlength="72" placeholder="••••••••" />
-        </label>
-        <button id="auth-submit" type="submit" class="btn btn-primary">Log in</button>
-      </form>
+
+      <div class="card auth-card">
+        <h2 class="auth-heading">Welcome back</h2>
+        <p class="subtitle">Sign in or create an account to manage files &amp; links.</p>
+
+        <div class="tabs">
+          <button id="tab-login" type="button" class="tab active">Log in</button>
+          <button id="tab-register" type="button" class="tab">Register</button>
+        </div>
+
+        <form id="auth-form" class="stack">
+          <label class="field">
+            <span>Email</span>
+            <input id="auth-email" type="email" required placeholder="you@example.com" />
+          </label>
+          <label class="field">
+            <span>Password (8–72 chars)</span>
+            <input id="auth-password" type="password" required minlength="8" maxlength="72" placeholder="••••••••" />
+          </label>
+          <button id="auth-submit" type="submit" class="btn btn-primary">Log in</button>
+        </form>
+      </div>
     </section>
 
     <!-- Files & Share Builder View -->
@@ -155,7 +246,7 @@
         </form>
 
         <div id="new-share-result" class="share-result hidden">
-          <p class="label-sm">New Share Link (copy now):</p>
+          <p class="muted">New Share Link (copy now):</p>
           <div class="copy-row">
             <input id="new-share-url" type="text" readonly />
             <button id="copy-share-btn" type="button" class="btn btn-secondary">Copy</button>
