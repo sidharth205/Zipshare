@@ -5,7 +5,7 @@ class Settings(BaseSettings):
     app_name: str = "ZipShare"
     app_env: str = "development"
     secret_key: str = "dev-secret-change-me"
-    database_url: str = "postgresql+psycopg://zipshare_user:zipshare_pass@localhost:5432/zipshare"
+    database_url: str = "postgresql+psycopg://zipshare_user:zipshare2026@localhost:5432/zipshare"
 
     aws_region: str = "ap-south-1"
     s3_bucket_name: str = ""
