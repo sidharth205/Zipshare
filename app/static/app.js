@@ -1,9 +1,16 @@
 let authMode = "login";
+let activeView = "files";
 let selectedFile = null;
 
 const toastEl = document.getElementById("toast");
 const authSection = document.getElementById("auth-section");
 const dashboardSection = document.getElementById("dashboard-section");
+const analyticsSection = document.getElementById("analytics-section");
+const mainNav = document.getElementById("main-nav");
+const navFilesBtn = document.getElementById("nav-files");
+const navAnalyticsBtn = document.getElementById("nav-analytics");
+const refreshAnalyticsBtn = document.getElementById("refresh-analytics-btn");
+
 const userBar = document.getElementById("user-bar");
 const currentUserEmailEl = document.getElementById("current-user-email");
 
@@ -75,6 +82,24 @@ async function apiFetch(url, options = {}) {
   }
   return data;
 }
+
+async function switchView(view) {
+  activeView = view;
+  navFilesBtn.classList.toggle("active", view === "files");
+  navAnalyticsBtn.classList.toggle("active", view === "analytics");
+  dashboardSection.classList.toggle("hidden", view !== "files");
+  analyticsSection.classList.toggle("hidden", view !== "analytics");
+
+  if (view === "analytics") {
+    await loadAnalytics();
+  } else {
+    await loadFiles();
+  }
+}
+
+navFilesBtn.addEventListener("click", () => switchView("files"));
+navAnalyticsBtn.addEventListener("click", () => switchView("analytics"));
+refreshAnalyticsBtn.addEventListener("click", loadAnalytics);
 
 function setAuthMode(mode) {
   authMode = mode;
@@ -336,18 +361,60 @@ shareCreateForm.addEventListener("submit", async (e) => {
   }
 });
 
+async function loadAnalytics() {
+  const tbody = document.getElementById("analytics-events-body");
+  tbody.innerHTML = `<tr><td colspan="4" class="muted">Loading activity...</td></tr>`;
+  try {
+    const data = await apiFetch("/api/analytics");
+    document.getElementById("stat-total-downloads").textContent = data.summary.total_downloads;
+    document.getElementById("stat-active-shares").textContent = data.summary.active_shares;
+    document.getElementById("stat-total-shares").textContent = data.summary.total_shares;
+    document.getElementById("stat-blocked-attempts").textContent = data.summary.blocked_attempts;
+
+    if (!data.events.length) {
+      tbody.innerHTML = `<tr><td colspan="4" class="muted">No download attempts recorded yet.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = data.events
+      .map((ev) => {
+        const displayFile = ev.custom_filename ? `${ev.custom_filename} (${ev.filename})` : ev.filename;
+        const badge = ev.allowed
+          ? `<span class="badge badge-ok">Downloaded</span>`
+          : `<span class="badge badge-bad">Blocked (${escapeHtml(ev.reason)})</span>`;
+        return `
+          <tr>
+            <td class="muted">${new Date(ev.created_at).toLocaleString()}</td>
+            <td><strong>${escapeHtml(displayFile)}</strong></td>
+            <td>
+              <div>${escapeHtml(ev.client_label)}</div>
+              ${ev.user_agent ? `<div class="muted mono">${escapeHtml(ev.user_agent)}</div>` : ""}
+            </td>
+            <td>${badge}</td>
+          </tr>
+        `;
+      })
+      .join("");
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan="4" class="muted">Could not load analytics.</td></tr>`;
+    showToast(err.message, true);
+  }
+}
+
 async function checkSessionAndLoad() {
   try {
     const me = await apiFetch("/auth/me");
     if (me.authenticated && me.user) {
       authSection.classList.add("hidden");
-      dashboardSection.classList.remove("hidden");
+      mainNav.classList.remove("hidden");
       userBar.classList.remove("hidden");
       currentUserEmailEl.textContent = me.user.email;
-      await loadFiles();
+      await switchView(activeView);
     } else {
       authSection.classList.remove("hidden");
       dashboardSection.classList.add("hidden");
+      analyticsSection.classList.add("hidden");
+      mainNav.classList.add("hidden");
       userBar.classList.add("hidden");
     }
   } catch (err) {

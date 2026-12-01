@@ -9,6 +9,7 @@ from app import models  # noqa: F401 - ensures models are registered with Base
 from app.routes_auth import router as auth_router
 from app.routes_files import router as files_router
 from app.routes_shares import router as shares_router
+from app.routes_analytics import router as analytics_router
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -17,6 +18,7 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.include_router(auth_router)
 app.include_router(files_router)
 app.include_router(shares_router)
+app.include_router(analytics_router)
 
 
 @app.on_event("startup")

@@ -3,19 +3,49 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ZipShare — Private S3 File Sharing</title>
+  <title>ZipShare — Private S3 File Sharing &amp; Analytics</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
   <main class="container">
     <header class="topbar">
-      <div>
-        <h1>ZipShare</h1>
-        <p class="subtitle">Private S3 storage &amp; customizable share links</p>
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="zsGrad" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#38bdf8" />
+              <stop offset="100%" stop-color="#6366f1" />
+            </linearGradient>
+          </defs>
+          <rect x="3" y="3" width="34" height="34" rx="10" fill="url(#zsGrad)" fill-opacity="0.16" stroke="url(#zsGrad)" stroke-width="1.6" />
+          <path d="M12 14.5H28L12 25.5H28" stroke="#f8fafc" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="29" cy="11" r="3" fill="#38bdf8" />
+        </svg>
+        <div>
+          <h1>ZipShare</h1>
+          <p class="subtitle">Private S3 storage, custom links &amp; download analytics</p>
+        </div>
       </div>
+
+      <nav id="main-nav" class="nav-pills hidden" aria-label="Workspace views">
+        <button id="nav-files" type="button" class="nav-pill active">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" />
+          </svg>
+          <span>Files &amp; Links</span>
+        </button>
+        <button id="nav-analytics" type="button" class="nav-pill">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M3 3v18h18" />
+            <path d="M7 14l4-4 4 3 5-6" />
+          </svg>
+          <span>Analytics</span>
+        </button>
+      </nav>
+
       <div id="user-bar" class="user-bar hidden">
         <span id="current-user-email" class="muted"></span>
-        <button id="logout-btn" type="button" class="btn btn-secondary">Log out</button>
+        <button id="logout-btn" type="button" class="btn btn-secondary btn-sm">Log out</button>
       </div>
     </header>
 
@@ -40,9 +70,8 @@
       </form>
     </section>
 
-    <!-- Dashboard Section -->
+    <!-- Files & Share Builder View -->
     <section id="dashboard-section" class="hidden stack-lg">
-      <!-- Upload Card -->
       <div class="card">
         <h2>Upload File (Max 10 MB)</h2>
         <form id="upload-form" class="upload-row">
@@ -51,25 +80,23 @@
         </form>
       </div>
 
-      <!-- My Files Card -->
       <div class="card">
         <div class="row-between">
           <h2>My Files</h2>
-          <button id="refresh-files-btn" type="button" class="btn btn-secondary">Refresh</button>
+          <button id="refresh-files-btn" type="button" class="btn btn-secondary btn-sm">Refresh</button>
         </div>
         <div id="files-list" class="files-list">
           <p class="muted">Loading files...</p>
         </div>
       </div>
 
-      <!-- Customizable Share Builder Card -->
       <div id="share-builder-card" class="card hidden">
         <div class="row-between">
           <div>
             <h2>Customize Share Link</h2>
             <p id="selected-file-label" class="muted"></p>
           </div>
-          <button id="close-share-btn" type="button" class="btn btn-secondary">Close</button>
+          <button id="close-share-btn" type="button" class="btn btn-secondary btn-sm">Close</button>
         </div>
 
         <form id="share-create-form" class="stack">
@@ -147,6 +174,62 @@
           <div id="shares-list" class="stack-sm">
             <p class="muted">Select a file to view share links.</p>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dedicated Analytics View -->
+    <section id="analytics-section" class="hidden stack-lg">
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h2>Download &amp; Link Analytics</h2>
+            <p class="subtitle">Total downloads, blocked attempts, and recipient client activity</p>
+          </div>
+          <button id="refresh-analytics-btn" type="button" class="btn btn-secondary btn-sm">Refresh Analytics</button>
+        </div>
+
+        <div id="analytics-stats" class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Total Downloads</div>
+            <div id="stat-total-downloads" class="stat-value">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Active Links</div>
+            <div id="stat-active-shares" class="stat-value">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Total Links</div>
+            <div id="stat-total-shares" class="stat-value">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Blocked Attempts</div>
+            <div id="stat-blocked-attempts" class="stat-value">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <h2>Who Downloaded Your Links</h2>
+          <span class="muted">Device, browser &amp; client signature from download events</span>
+        </div>
+        <div class="table-wrap">
+          <table class="analytics-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>File</th>
+                <th>Recipient Client</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="analytics-events-body">
+              <tr>
+                <td colspan="4" class="muted">Loading activity...</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
