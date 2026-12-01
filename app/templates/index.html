@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZipShare — Private S3 File Sharing</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="topbar">
+      <div>
+        <h1>ZipShare</h1>
+        <p class="subtitle">Private S3 storage &amp; customizable share links</p>
+      </div>
+      <div id="user-bar" class="user-bar hidden">
+        <span id="current-user-email" class="muted"></span>
+        <button id="logout-btn" type="button" class="btn btn-secondary">Log out</button>
+      </div>
+    </header>
+
+    <div id="toast" class="toast hidden" role="status"></div>
+
+    <!-- Auth Section -->
+    <section id="auth-section" class="card auth-card">
+      <div class="tabs">
+        <button id="tab-login" type="button" class="tab active">Log in</button>
+        <button id="tab-register" type="button" class="tab">Register</button>
+      </div>
+      <form id="auth-form" class="stack">
+        <label class="field">
+          <span>Email</span>
+          <input id="auth-email" type="email" required placeholder="you@example.com" />
+        </label>
+        <label class="field">
+          <span>Password (8–72 chars)</span>
+          <input id="auth-password" type="password" required minlength="8" maxlength="72" placeholder="••••••••" />
+        </label>
+        <button id="auth-submit" type="submit" class="btn btn-primary">Log in</button>
+      </form>
+    </section>
+
+    <!-- Dashboard Section -->
+    <section id="dashboard-section" class="hidden stack-lg">
+      <!-- Upload Card -->
+      <div class="card">
+        <h2>Upload File (Max 10 MB)</h2>
+        <form id="upload-form" class="upload-row">
+          <input id="file-input" type="file" required />
+          <button type="submit" class="btn btn-primary">Upload to S3</button>
+        </form>
+      </div>
+
+      <!-- My Files Card -->
+      <div class="card">
+        <div class="row-between">
+          <h2>My Files</h2>
+          <button id="refresh-files-btn" type="button" class="btn btn-secondary">Refresh</button>
+        </div>
+        <div id="files-list" class="files-list">
+          <p class="muted">Loading files...</p>
+        </div>
+      </div>
+
+      <!-- Customizable Share Builder Card -->
+      <div id="share-builder-card" class="card hidden">
+        <div class="row-between">
+          <div>
+            <h2>Customize Share Link</h2>
+            <p id="selected-file-label" class="muted"></p>
+          </div>
+          <button id="close-share-btn" type="button" class="btn btn-secondary">Close</button>
+        </div>
+
+        <form id="share-create-form" class="stack">
+          <div class="grid-2">
+            <label class="field">
+              <span>Expiration Mode</span>
+              <select id="expiry-mode">
+                <option value="preset">Quick Preset</option>
+                <option value="minutes">Custom Minutes (1–43200)</option>
+                <option value="datetime">Exact Date &amp; Time</option>
+              </select>
+            </label>
+
+            <div id="expiry-preset-box" class="field">
+              <span>Preset</span>
+              <select id="expiry-preset">
+                <option value="15m">15 minutes</option>
+                <option value="1h">1 hour</option>
+                <option value="24h" selected>24 hours</option>
+                <option value="7d">7 days</option>
+              </select>
+            </div>
+
+            <label id="expiry-minutes-box" class="field hidden">
+              <span>Expires in (minutes)</span>
+              <input id="expiry-minutes" type="number" min="1" max="43200" value="60" />
+            </label>
+
+            <label id="expiry-datetime-box" class="field hidden">
+              <span>Expires at (local time)</span>
+              <input id="expiry-datetime" type="datetime-local" />
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>Download Limit</span>
+              <input id="max-downloads" type="number" min="1" max="10000" value="3" />
+            </label>
+            <label class="field checkbox-field">
+              <input id="unlimited-downloads" type="checkbox" />
+              <span>Unlimited downloads until expiry</span>
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>Optional Password (min 4 chars)</span>
+              <input id="share-password" type="password" minlength="4" maxlength="72" placeholder="Leave blank for open link" />
+            </label>
+            <label class="field">
+              <span>Custom Download Filename (optional)</span>
+              <input id="custom-filename" type="text" maxlength="255" placeholder="e.g. client-report.pdf" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Recipient Note (optional)</span>
+            <input id="share-note" type="text" maxlength="500" placeholder="Short note shown on the download page" />
+          </label>
+
+          <button type="submit" class="btn btn-primary">Generate Share Link</button>
+        </form>
+
+        <div id="new-share-result" class="share-result hidden">
+          <p class="label-sm">New Share Link (copy now):</p>
+          <div class="copy-row">
+            <input id="new-share-url" type="text" readonly />
+            <button id="copy-share-btn" type="button" class="btn btn-secondary">Copy</button>
+          </div>
+        </div>
+
+        <div class="shares-existing">
+          <h3>Existing Share Links for This File</h3>
+          <div id="shares-list" class="stack-sm">
+            <p class="muted">Select a file to view share links.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,358 @@
+let authMode = "login";
+let selectedFile = null;
+
+const toastEl = document.getElementById("toast");
+const authSection = document.getElementById("auth-section");
+const dashboardSection = document.getElementById("dashboard-section");
+const userBar = document.getElementById("user-bar");
+const currentUserEmailEl = document.getElementById("current-user-email");
+
+const tabLogin = document.getElementById("tab-login");
+const tabRegister = document.getElementById("tab-register");
+const authForm = document.getElementById("auth-form");
+const authSubmit = document.getElementById("auth-submit");
+const logoutBtn = document.getElementById("logout-btn");
+
+const uploadForm = document.getElementById("upload-form");
+const fileInput = document.getElementById("file-input");
+const filesListEl = document.getElementById("files-list");
+const refreshFilesBtn = document.getElementById("refresh-files-btn");
+
+const shareBuilderCard = document.getElementById("share-builder-card");
+const selectedFileLabel = document.getElementById("selected-file-label");
+const closeShareBtn = document.getElementById("close-share-btn");
+const shareCreateForm = document.getElementById("share-create-form");
+const sharesListEl = document.getElementById("shares-list");
+
+const expiryModeEl = document.getElementById("expiry-mode");
+const expiryPresetBox = document.getElementById("expiry-preset-box");
+const expiryMinutesBox = document.getElementById("expiry-minutes-box");
+const expiryDatetimeBox = document.getElementById("expiry-datetime-box");
+const unlimitedDownloadsEl = document.getElementById("unlimited-downloads");
+const maxDownloadsEl = document.getElementById("max-downloads");
+
+const newShareResult = document.getElementById("new-share-result");
+const newShareUrlEl = document.getElementById("new-share-url");
+const copyShareBtn = document.getElementById("copy-share-btn");
+
+function showToast(message, isError = false) {
+  toastEl.textContent = message;
+  toastEl.classList.toggle("error", isError);
+  toastEl.classList.remove("hidden");
+}
+
+function hideToast() {
+  toastEl.classList.add("hidden");
+}
+
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str ?? "";
+  return div.innerHTML;
+}
+
+async function apiFetch(url, options = {}) {
+  const res = await fetch(url, {
+    credentials: "same-origin",
+    ...options,
+  });
+  let data = null;
+  const contentType = res.headers.get("content-type") || "";
+  if (contentType.includes("application/json")) {
+    data = await res.json();
+  } else {
+    data = await res.text();
+  }
+  if (!res.ok) {
+    const detail = data && data.detail ? data.detail : `Request failed (${res.status})`;
+    throw new Error(typeof detail === "string" ? detail : JSON.stringify(detail));
+  }
+  return data;
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  tabLogin.classList.toggle("active", mode === "login");
+  tabRegister.classList.toggle("active", mode === "register");
+  authSubmit.textContent = mode === "login" ? "Log in" : "Create account";
+}
+
+tabLogin.addEventListener("click", () => setAuthMode("login"));
+tabRegister.addEventListener("click", () => setAuthMode("register"));
+
+authForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  hideToast();
+  const email = document.getElementById("auth-email").value.trim();
+  const password = document.getElementById("auth-password").value;
+  const endpoint = authMode === "login" ? "/auth/login" : "/auth/register";
+
+  try {
+    const user = await apiFetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    authForm.reset();
+    showToast(`Signed in as ${user.email}`);
+    await checkSessionAndLoad();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+logoutBtn.addEventListener("click", async () => {
+  await apiFetch("/auth/logout", { method: "POST" });
+  selectedFile = null;
+  shareBuilderCard.classList.add("hidden");
+  showToast("Logged out.");
+  await checkSessionAndLoad();
+});
+
+uploadForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  hideToast();
+  const f = fileInput.files[0];
+  if (!f) {
+    showToast("Choose a file first.", true);
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append("file", f);
+
+  try {
+    const created = await apiFetch("/api/files", {
+      method: "POST",
+      body: formData,
+    });
+    fileInput.value = "";
+    showToast(`Uploaded ${created.original_name} to private S3.`);
+    await loadFiles();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+refreshFilesBtn.addEventListener("click", loadFiles);
+closeShareBtn.addEventListener("click", () => {
+  selectedFile = null;
+  shareBuilderCard.classList.add("hidden");
+});
+
+expiryModeEl.addEventListener("change", () => {
+  const mode = expiryModeEl.value;
+  expiryPresetBox.classList.toggle("hidden", mode !== "preset");
+  expiryMinutesBox.classList.toggle("hidden", mode !== "minutes");
+  expiryDatetimeBox.classList.toggle("hidden", mode !== "datetime");
+});
+
+unlimitedDownloadsEl.addEventListener("change", () => {
+  maxDownloadsEl.disabled = unlimitedDownloadsEl.checked;
+});
+
+copyShareBtn.addEventListener("click", async () => {
+  if (!newShareUrlEl.value) return;
+  await navigator.clipboard.writeText(newShareUrlEl.value);
+  showToast("Share link copied to clipboard.");
+});
+
+async function loadFiles() {
+  filesListEl.innerHTML = `<p class="muted">Loading files...</p>`;
+  try {
+    const files = await apiFetch("/api/files");
+    if (!files.length) {
+      filesListEl.innerHTML = `<p class="muted">No files uploaded yet.</p>`;
+      return;
+    }
+    filesListEl.innerHTML = files
+      .map(
+        (f) => `
+      <div class="file-row">
+        <div>
+          <strong>${escapeHtml(f.original_name)}</strong>
+          <div class="muted">${formatBytes(f.size_bytes)} · ${escapeHtml(f.content_type)}</div>
+        </div>
+        <div class="actions-group">
+          <button type="button" class="btn btn-secondary btn-sm" data-share-id="${f.id}" data-share-name="${escapeHtml(f.original_name)}">Share</button>
+          <button type="button" class="btn btn-danger btn-sm" data-delete-id="${f.id}">Delete</button>
+        </div>
+      </div>
+    `
+      )
+      .join("");
+
+    filesListEl.querySelectorAll("[data-share-id]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        openShareBuilder(btn.dataset.shareId, btn.dataset.shareName);
+      });
+    });
+
+    filesListEl.querySelectorAll("[data-delete-id]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        hideToast();
+        try {
+          await apiFetch(`/api/files/${btn.dataset.deleteId}`, { method: "DELETE" });
+          if (selectedFile && selectedFile.id === btn.dataset.deleteId) {
+            selectedFile = null;
+            shareBuilderCard.classList.add("hidden");
+          }
+          showToast("File deleted from S3 and dashboard.");
+          await loadFiles();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    });
+  } catch (err) {
+    filesListEl.innerHTML = `<p class="muted">Could not load files.</p>`;
+    showToast(err.message, true);
+  }
+}
+
+async function openShareBuilder(fileId, fileName) {
+  selectedFile = { id: fileId, name: fileName };
+  selectedFileLabel.textContent = `File: ${fileName}`;
+  newShareResult.classList.add("hidden");
+  shareBuilderCard.classList.remove("hidden");
+  await loadSharesForSelectedFile();
+}
+
+async function loadSharesForSelectedFile() {
+  if (!selectedFile) return;
+  sharesListEl.innerHTML = `<p class="muted">Loading links...</p>`;
+  try {
+    const shares = await apiFetch(`/api/files/${selectedFile.id}/shares`);
+    if (!shares.length) {
+      sharesListEl.innerHTML = `<p class="muted">No share links created for this file yet.</p>`;
+      return;
+    }
+
+    const now = Date.now();
+    sharesListEl.innerHTML = shares
+      .map((s) => {
+        const expMs = new Date(s.expires_at).getTime();
+        const isRevoked = Boolean(s.revoked_at);
+        const isExpired = expMs <= now;
+        const capText = s.max_downloads == null ? "Unlimited" : `${s.downloads_count} / ${s.max_downloads}`;
+        const isExhausted = s.max_downloads != null && s.downloads_count >= s.max_downloads;
+
+        let badge = `<span class="badge badge-ok">Active</span>`;
+        if (isRevoked) badge = `<span class="badge badge-bad">Revoked</span>`;
+        else if (isExpired) badge = `<span class="badge badge-bad">Expired</span>`;
+        else if (isExhausted) badge = `<span class="badge badge-bad">Limit Reached</span>`;
+
+        return `
+        <div class="share-item">
+          <div>
+            ${badge}
+            ${s.password_protected ? `<span class="badge">Password</span>` : ""}
+            ${s.custom_filename ? `<span class="badge">${escapeHtml(s.custom_filename)}</span>` : ""}
+            <div class="muted">Downloads: ${capText} · Expires: ${new Date(s.expires_at).toLocaleString()}</div>
+            ${s.note ? `<div class="muted">Note: ${escapeHtml(s.note)}</div>` : ""}
+          </div>
+          <div class="actions-group">
+            ${
+              !isRevoked
+                ? `<button type="button" class="btn btn-danger btn-sm" data-revoke-id="${s.id}">Revoke</button>`
+                : ""
+            }
+          </div>
+        </div>
+      `;
+      })
+      .join("");
+
+    sharesListEl.querySelectorAll("[data-revoke-id]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        hideToast();
+        try {
+          await apiFetch(`/api/shares/${btn.dataset.revokeId}`, { method: "DELETE" });
+          showToast("Share link revoked.");
+          await loadSharesForSelectedFile();
+        } catch (err) {
+          showToast(err.message, true);
+        }
+      });
+    });
+  } catch (err) {
+    sharesListEl.innerHTML = `<p class="muted">Could not load share links.</p>`;
+    showToast(err.message, true);
+  }
+}
+
+shareCreateForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  hideToast();
+  if (!selectedFile) return;
+
+  const payload = {
+    unlimited_downloads: unlimitedDownloadsEl.checked,
+    max_downloads: unlimitedDownloadsEl.checked ? null : Number(maxDownloadsEl.value || 1),
+  };
+
+  const mode = expiryModeEl.value;
+  if (mode === "preset") {
+    payload.expires_preset = document.getElementById("expiry-preset").value;
+  } else if (mode === "minutes") {
+    payload.expires_in_minutes = Number(document.getElementById("expiry-minutes").value);
+  } else if (mode === "datetime") {
+    const dtVal = document.getElementById("expiry-datetime").value;
+    if (!dtVal) {
+      showToast("Pick an expiration date and time.", true);
+      return;
+    }
+    payload.expires_at = new Date(dtVal).toISOString();
+  }
+
+  const pw = document.getElementById("share-password").value;
+  if (pw) payload.password = pw;
+
+  const customName = document.getElementById("custom-filename").value.trim();
+  if (customName) payload.custom_filename = customName;
+
+  const note = document.getElementById("share-note").value.trim();
+  if (note) payload.note = note;
+
+  try {
+    const created = await apiFetch(`/api/files/${selectedFile.id}/shares`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    newShareUrlEl.value = created.share_url;
+    newShareResult.classList.remove("hidden");
+    document.getElementById("share-password").value = "";
+    showToast("Custom share link generated.");
+    await loadSharesForSelectedFile();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
+
+async function checkSessionAndLoad() {
+  try {
+    const me = await apiFetch("/auth/me");
+    if (me.authenticated && me.user) {
+      authSection.classList.add("hidden");
+      dashboardSection.classList.remove("hidden");
+      userBar.classList.remove("hidden");
+      currentUserEmailEl.textContent = me.user.email;
+      await loadFiles();
+    } else {
+      authSection.classList.remove("hidden");
+      dashboardSection.classList.add("hidden");
+      userBar.classList.add("hidden");
+    }
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+checkSessionAndLoad();
