@@ -30,9 +30,13 @@ rate_limiter = SlidingWindowRateLimiter()
 
 
 def get_direct_client_ip(request: Optional[Request]) -> Optional[str]:
-    if request and request.client and request.client.host:
-        return request.client.host
-    return None
+    if not request or not request.client:
+        return None
+    if request.client.host in ("127.0.0.1", "::1"):
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            return forwarded.split(",")[0].strip()
+    return request.client.host
 
 
 def record_audit_event(
