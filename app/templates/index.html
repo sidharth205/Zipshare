@@ -63,6 +63,13 @@
           </svg>
           <span>Analytics</span>
         </button>
+        <button id="nav-links" type="button" class="nav-pill">
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+  </svg>
+  <span>All Links</span>
+</button>
       </nav>
 
       <div id="user-bar" class="user-bar hidden">
@@ -259,6 +266,83 @@
             <p class="muted">Select a file to view share links.</p>
           </div>
         </div>
+      </div>
+    </section>
+    <!-- All Share Links & Live Editor View -->
+    <section id="links-section" class="hidden stack-lg reveal">
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h2>All Share Links</h2>
+            <p class="subtitle">Manage, edit, revoke, or re-enable share links across all your files</p>
+          </div>
+          <div class="actions-group">
+            <select id="links-status-filter" aria-label="Filter links by status">
+              <option value="all">All statuses</option>
+              <option value="active">Active</option>
+              <option value="expired">Expired</option>
+              <option value="exhausted">Limit Reached</option>
+              <option value="revoked">Revoked</option>
+            </select>
+            <button id="refresh-all-links-btn" type="button" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+        </div>
+        <div id="all-links-list" class="stack-sm">
+          <p class="muted">Loading share links...</p>
+        </div>
+      </div>
+
+      <div id="edit-share-card" class="card hidden">
+        <div class="row-between">
+          <div>
+            <h2>Edit Share Link</h2>
+            <p id="edit-share-subtitle" class="muted"></p>
+          </div>
+          <button id="close-edit-share-btn" type="button" class="btn btn-secondary btn-sm">Cancel</button>
+        </div>
+
+        <form id="edit-share-form" class="stack">
+          <input id="edit-share-id" type="hidden" />
+          <div class="grid-2">
+            <label class="field">
+              <span>New Expiration (optional)</span>
+              <input id="edit-share-expiry" type="datetime-local" />
+            </label>
+            <label class="field">
+              <span>Download Limit</span>
+              <input id="edit-share-max-downloads" type="number" min="1" max="10000" />
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label class="field checkbox-field">
+              <input id="edit-share-unlimited" type="checkbox" />
+              <span>Unlimited downloads until expiry</span>
+            </label>
+            <label class="field checkbox-field">
+              <input id="edit-share-clear-pw" type="checkbox" />
+              <span>Remove existing password</span>
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label class="field">
+              <span>New Password (optional, min 4 chars)</span>
+              <input id="edit-share-password" type="password" minlength="4" maxlength="72" placeholder="Leave blank to keep current" />
+            </label>
+            <label class="field">
+              <span>Custom Download Filename</span>
+              <input id="edit-share-custom-filename" type="text" maxlength="255" placeholder="Optional custom filename" />
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Recipient Note</span>
+            <input id="edit-share-note" type="text" maxlength="500" placeholder="Optional note shown to recipient" />
+          </label>
+
+          <button type="submit" class="btn btn-primary">Save Changes</button>
+        </form>
       </div>
     </section>
 

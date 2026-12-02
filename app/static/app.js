@@ -41,6 +41,20 @@ const maxDownloadsEl = document.getElementById("max-downloads");
 const newShareResult = document.getElementById("new-share-result");
 const newShareUrlEl = document.getElementById("new-share-url");
 const copyShareBtn = document.getElementById("copy-share-btn");
+const linksSection = document.getElementById("links-section");
+const navLinksBtn = document.getElementById("nav-links");
+const linksStatusFilter = document.getElementById("links-status-filter");
+const refreshAllLinksBtn = document.getElementById("refresh-all-links-btn");
+const allLinksListEl = document.getElementById("all-links-list");
+const editShareCard = document.getElementById("edit-share-card");
+const editShareSubtitle = document.getElementById("edit-share-subtitle");
+const closeEditShareBtn = document.getElementById("close-edit-share-btn");
+const editShareForm = document.getElementById("edit-share-form");
+const editShareIdInput = document.getElementById("edit-share-id");
+const editShareUnlimitedEl = document.getElementById("edit-share-unlimited");
+const editShareMaxDownloadsEl = document.getElementById("edit-share-max-downloads");
+
+let cachedAllShares = [];
 
 function triggerReveal(el) {
   if (!el) return;
@@ -94,19 +108,33 @@ async function apiFetch(url, options = {}) {
 async function switchView(view) {
   activeView = view;
   navFilesBtn.classList.toggle("active", view === "files");
+  navLinksBtn.classList.toggle("active", view === "links");
   navAnalyticsBtn.classList.toggle("active", view === "analytics");
+
   dashboardSection.classList.toggle("hidden", view !== "files");
+  linksSection.classList.toggle("hidden", view !== "links");
   analyticsSection.classList.toggle("hidden", view !== "analytics");
 
-  const activeSection = view === "analytics" ? analyticsSection : dashboardSection;
+  const activeSection =
+    view === "analytics" ? analyticsSection : view === "links" ? linksSection : dashboardSection;
   triggerReveal(activeSection);
 
   if (view === "analytics") {
     await loadAnalytics();
+  } else if (view === "links") {
+    await loadAllShares();
   } else {
     await loadFiles();
   }
 }
+
+navLinksBtn.addEventListener("click", () => switchView("links"));
+refreshAllLinksBtn.addEventListener("click", loadAllShares);
+linksStatusFilter.addEventListener("change", renderAllShares);
+closeEditShareBtn.addEventListener("click", () => editShareCard.classList.add("hidden"));
+editShareUnlimitedEl.addEventListener("change", () => {
+  editShareMaxDownloadsEl.disabled = editShareUnlimitedEl.checked;
+});
 
 navFilesBtn.addEventListener("click", () => switchView("files"));
 navAnalyticsBtn.addEventListener("click", () => switchView("analytics"));
@@ -477,3 +505,163 @@ async function checkSessionAndLoad() {
 }
 
 checkSessionAndLoad();
+function getShareStatusKey(s, nowMs = Date.now()) {
+  if (s.revoked_at) return "revoked";
+  if (new Date(s.expires_at).getTime() <= nowMs) return "expired";
+  if (s.max_downloads != null && s.downloads_count >= s.max_downloads) return "exhausted";
+  return "active";
+}
+
+async function loadAllShares() {
+  allLinksListEl.innerHTML = `<p class="muted">Loading share links...</p>`;
+  try {
+    cachedAllShares = await apiFetch("/api/shares");
+    renderAllShares();
+  } catch (err) {
+    allLinksListEl.innerHTML = `<p class="muted">Could not load share links.</p>`;
+    showToast(err.message, true);
+  }
+}
+
+function renderAllShares() {
+  const filter = linksStatusFilter.value;
+  const nowMs = Date.now();
+  const filtered = cachedAllShares.filter((s) =>
+    filter === "all" ? true : getShareStatusKey(s, nowMs) === filter
+  );
+
+  if (!filtered.length) {
+    allLinksListEl.innerHTML = `<p class="muted">No share links match this filter.</p>`;
+    return;
+  }
+
+  allLinksListEl.innerHTML = filtered
+    .map((s) => {
+      const statusKey = getShareStatusKey(s, nowMs);
+      const badgeMap = {
+        active: `<span class="badge badge-ok">Active</span>`,
+        revoked: `<span class="badge badge-bad">Revoked</span>`,
+        expired: `<span class="badge badge-bad">Expired</span>`,
+        exhausted: `<span class="badge badge-bad">Limit Reached</span>`,
+      };
+      const capText = s.max_downloads == null ? "Unlimited" : `${s.downloads_count} / ${s.max_downloads}`;
+      const toggleRevokeBtn = s.revoked_at
+        ? `<button type="button" class="btn btn-secondary btn-sm" data-reopen-id="${s.id}">Re-enable</button>`
+        : `<button type="button" class="btn btn-danger btn-sm" data-revoke-all-id="${s.id}">Revoke</button>`;
+
+      return `
+        <div class="share-item">
+          <div>
+            <strong>${escapeHtml(s.filename)}</strong>
+            ${badgeMap[statusKey]}
+            ${s.password_protected ? `<span class="badge">Password</span>` : ""}
+            ${s.custom_filename ? `<span class="badge">${escapeHtml(s.custom_filename)}</span>` : ""}
+            <div class="muted">Downloads: ${capText} · Expires: ${new Date(s.expires_at).toLocaleString()}</div>
+            ${s.note ? `<div class="muted">Note: ${escapeHtml(s.note)}</div>` : ""}
+          </div>
+          <div class="actions-group">
+            <button type="button" class="btn btn-secondary btn-sm" data-edit-share-id="${s.id}">Edit</button>
+            ${toggleRevokeBtn}
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+
+  allLinksListEl.querySelectorAll("[data-edit-share-id]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = cachedAllShares.find((item) => item.id === btn.dataset.editShareId);
+      if (target) openEditShare(target);
+    });
+  });
+
+  allLinksListEl.querySelectorAll("[data-revoke-all-id]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      hideToast();
+      try {
+        await apiFetch(`/api/shares/${btn.dataset.revokeAllId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ revoked: true }),
+        });
+        showToast("Share link revoked.");
+        await loadAllShares();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  });
+
+  allLinksListEl.querySelectorAll("[data-reopen-id]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      hideToast();
+      try {
+        await apiFetch(`/api/shares/${btn.dataset.reopenId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ revoked: false }),
+        });
+        showToast("Share link re-enabled.");
+        await loadAllShares();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+  });
+}
+
+function openEditShare(share) {
+  editShareIdInput.value = share.id;
+  editShareSubtitle.textContent = `File: ${share.filename}`;
+  document.getElementById("edit-share-expiry").value = "";
+  editShareUnlimitedEl.checked = share.max_downloads == null;
+  editShareMaxDownloadsEl.disabled = share.max_downloads == null;
+  editShareMaxDownloadsEl.value = share.max_downloads ?? 3;
+  document.getElementById("edit-share-clear-pw").checked = false;
+  document.getElementById("edit-share-password").value = "";
+  document.getElementById("edit-share-custom-filename").value = share.custom_filename ?? "";
+  document.getElementById("edit-share-note").value = share.note ?? "";
+  editShareCard.classList.remove("hidden");
+  triggerReveal(editShareCard);
+}
+
+editShareForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  hideToast();
+  const id = editShareIdInput.value;
+  if (!id) return;
+
+  const body = {
+    unlimited_downloads: editShareUnlimitedEl.checked,
+    clear_password: document.getElementById("edit-share-clear-pw").checked,
+    custom_filename: document.getElementById("edit-share-custom-filename").value.trim(),
+    note: document.getElementById("edit-share-note").value.trim(),
+  };
+
+  if (!editShareUnlimitedEl.checked) {
+    body.max_downloads = Number(editShareMaxDownloadsEl.value || 1);
+  }
+
+  const dtVal = document.getElementById("edit-share-expiry").value;
+  if (dtVal) {
+    body.expires_at = new Date(dtVal).toISOString();
+  }
+
+  const newPw = document.getElementById("edit-share-password").value;
+  if (newPw) {
+    body.password = newPw;
+  }
+
+  try {
+    await apiFetch(`/api/shares/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    editShareCard.classList.add("hidden");
+    showToast("Share link updated.");
+    await loadAllShares();
+  } catch (err) {
+    showToast(err.message, true);
+  }
+});
