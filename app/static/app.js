@@ -53,6 +53,24 @@ const editShareForm = document.getElementById("edit-share-form");
 const editShareIdInput = document.getElementById("edit-share-id");
 const editShareUnlimitedEl = document.getElementById("edit-share-unlimited");
 const editShareMaxDownloadsEl = document.getElementById("edit-share-max-downloads");
+const expiryDatetimeInput = document.getElementById("expiry-datetime");
+const editShareExpiryInput = document.getElementById("edit-share-expiry");
+
+function getLocalDatetimeMinValue(offsetMinutes = 1) {
+  const target = new Date(Date.now() + offsetMinutes * 60 * 1000);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}T${pad(target.getHours())}:${pad(target.getMinutes())}`;
+}
+
+function syncDatetimeMinConstraints() {
+  const minVal = getLocalDatetimeMinValue(1);
+  if (expiryDatetimeInput) {
+    expiryDatetimeInput.min = minVal;
+  }
+  if (editShareExpiryInput) {
+    editShareExpiryInput.min = minVal;
+  }
+}
 
 let cachedAllShares = [];
 
@@ -215,6 +233,9 @@ expiryModeEl.addEventListener("change", () => {
   expiryPresetBox.classList.toggle("hidden", mode !== "preset");
   expiryMinutesBox.classList.toggle("hidden", mode !== "minutes");
   expiryDatetimeBox.classList.toggle("hidden", mode !== "datetime");
+  if (mode === "datetime") {
+    syncDatetimeMinConstraints();
+  }
 });
 
 unlimitedDownloadsEl.addEventListener("change", () => {
@@ -410,6 +431,11 @@ shareCreateForm.addEventListener("submit", async (e) => {
     const dtVal = document.getElementById("expiry-datetime").value;
     if (!dtVal) {
       showToast("Pick an expiration date and time.", true);
+      return;
+    }
+    const chosenMs = new Date(dtVal).getTime();
+    if (Number.isNaN(chosenMs) || chosenMs <= Date.now()) {
+      showToast("Expiration date and time must be in the future.", true);
       return;
     }
     payload.expires_at = new Date(dtVal).toISOString();
@@ -611,6 +637,8 @@ function renderAllShares() {
 }
 
 function openEditShare(share) {
+  syncDatetimeMinConstraints();
+editShareExpiryInput.value = "";
   editShareIdInput.value = share.id;
   editShareSubtitle.textContent = `File: ${share.filename}`;
   document.getElementById("edit-share-expiry").value = "";
