@@ -14,6 +14,7 @@ from app.auth import get_current_user, hash_password, verify_password
 from app.db import get_db
 from app.models import DownloadEvent, FileRecord, ShareLink, User
 from app.s3_service import create_presigned_download_url, sanitize_filename
+from app.security_audit import get_direct_client_ip, rate_limiter
 
 router = APIRouter(tags=["shares"])
 
@@ -194,12 +195,14 @@ def _record_event(
     allowed: bool,
     reason: str,
     user_agent: Optional[str],
+    client_ip: Optional[str] = None,
 ) -> None:
     event = DownloadEvent(
         share_id=share_id,
         allowed=allowed,
         reason=reason,
         user_agent=(user_agent or "")[:300] or None,
+        client_ip=client_ip,
     )
     db.add(event)
 
@@ -432,6 +435,9 @@ def request_share_download(
     request: Request = None,
     db: Session = Depends(get_db),
 ):
+    ip = get_direct_client_ip(request)
+    rate_limiter.check(f"dl:{ip or 'unknown'}:{token}", max_requests=15, window_seconds=60)
+
     share = _get_share_by_token(db, token)
     if not share:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Share link not found or invalid.")
@@ -440,19 +446,20 @@ def request_share_download(
     now = _utc_now()
 
     if share.revoked_at is not None:
-        _record_event(db, share.id, False, "revoked", ua)
+        _record_event(db, share.id, False, "revoked", ua, client_ip=ip)
         db.commit()
         raise HTTPException(status_code=status.HTTP_410_GONE, detail="This share link has been revoked.")
 
     if share.expires_at <= now:
-        _record_event(db, share.id, False, "expired", ua)
+        _record_event(db, share.id, False, "expired", ua, client_ip=ip)
         db.commit()
         raise HTTPException(status_code=status.HTTP_410_GONE, detail="This share link has expired.")
 
     if share.password_hash:
+        rate_limiter.check(f"dl:pw:{ip or 'unknown'}:{token}", max_requests=8, window_seconds=60)
         provided_pw = payload.password if payload else None
         if not provided_pw or not verify_password(provided_pw, share.password_hash):
-            _record_event(db, share.id, False, "invalid_password", ua)
+            _record_event(db, share.id, False, "invalid_password", ua, client_ip=ip)
             db.commit()
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or missing share password.")
 
@@ -469,7 +476,7 @@ def request_share_download(
         )
         result = db.execute(stmt)
         if result.rowcount == 0:
-            _record_event(db, share.id, False, "limit_reached", ua)
+            _record_event(db, share.id, False, "limit_reached", ua, client_ip=ip)
             db.commit()
             raise HTTPException(status_code=status.HTTP_410_GONE, detail="Download limit reached for this share link.")
     else:
@@ -484,7 +491,7 @@ def request_share_download(
         )
         result = db.execute(stmt)
         if result.rowcount == 0:
-            _record_event(db, share.id, False, "unavailable", ua)
+            _record_event(db, share.id, False, "unavailable", ua, client_ip=ip)
             db.commit()
             raise HTTPException(status_code=status.HTTP_410_GONE, detail="This share link is no longer active.")
 
@@ -494,7 +501,7 @@ def request_share_download(
         object_key=file_row.object_key,
         download_filename=download_name,
     )
-    _record_event(db, share.id, True, "authorized", ua)
+    _record_event(db, share.id, True, "authorized", ua, client_ip=ip)
     db.commit()
     db.refresh(share)
 

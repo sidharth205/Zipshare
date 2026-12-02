@@ -78,5 +78,16 @@ class DownloadEvent(Base):
     allowed = Column(Boolean, nullable=False)
     reason = Column(String(64), nullable=False)  # e.g., "authorized", "expired", "revoked", "limit_reached", "invalid_password"
     user_agent = Column(Text, nullable=True)
+    client_ip = Column(String(64), nullable=True)
 
     share = relationship("ShareLink", back_populates="download_events")
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    action = Column(String(64), nullable=False)
+    target_label = Column(String(255), nullable=True)
+    detail = Column(String(500), nullable=True)
+    client_ip = Column(String(64), nullable=True)
+    occurred_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)

@@ -11,6 +11,7 @@ from app.routes_files import router as files_router
 from app.routes_shares import router as shares_router
 from app.routes_analytics import router as analytics_router
 from app.routes_shares_manage import router as shares_manage_router
+from app.routes_audit import router as audit_router
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -21,6 +22,7 @@ app.include_router(files_router)
 app.include_router(shares_router)
 app.include_router(analytics_router)
 app.include_router(shares_manage_router)
+app.include_router(audit_router)
 
 
 @app.on_event("startup")

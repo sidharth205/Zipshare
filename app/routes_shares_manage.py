@@ -2,13 +2,14 @@ from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, hash_password
 from app.db import get_db
 from app.models import FileRecord, ShareLink, User
+from app.security_audit import record_audit_event
 
 router = APIRouter(tags=["shares-manage"])
 
@@ -73,6 +74,7 @@ def list_all_user_shares(
 def update_user_share(
     share_id: UUID,
     payload: ShareUpdateRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -121,4 +123,18 @@ def update_user_share(
 
     db.commit()
     db.refresh(sh)
+
+    action_name = (
+        "share.revoked"
+        if payload.revoked is True
+        else ("share.reopened" if payload.revoked is False else "share.updated")
+    )
+    record_audit_event(
+        db,
+        current_user.id,
+        action_name,
+        request,
+        target_label=fl.original_name,
+        detail=f"share_id={sh.id}",
+    )
     return _to_summary(sh, fl.original_name)

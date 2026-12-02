@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
@@ -13,6 +13,7 @@ from app.auth import (
 )
 from app.db import get_db
 from app.models import User
+from app.security_audit import get_direct_client_ip, rate_limiter, record_audit_event
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -36,7 +37,15 @@ class AuthUserResponse(BaseModel):
 
 
 @router.post("/register", response_model=AuthUserResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: AuthPayload, response: Response, db: Session = Depends(get_db)):
+def register(
+    payload: AuthPayload,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    ip = get_direct_client_ip(request) or "unknown"
+    rate_limiter.check(f"auth:register:{ip}", max_requests=10, window_seconds=60)
+
     existing = db.query(User).filter(User.email == payload.email).first()
     if existing:
         raise HTTPException(
@@ -53,11 +62,20 @@ def register(payload: AuthPayload, response: Response, db: Session = Depends(get
     db.refresh(user)
 
     set_session_cookie(response, user.id)
+    record_audit_event(db, user.id, "auth.register", request, target_label=user.email)
     return AuthUserResponse(id=str(user.id), email=user.email)
 
 
 @router.post("/login", response_model=AuthUserResponse)
-def login(payload: AuthPayload, response: Response, db: Session = Depends(get_db)):
+def login(
+    payload: AuthPayload,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    ip = get_direct_client_ip(request) or "unknown"
+    rate_limiter.check(f"auth:login:{ip}", max_requests=10, window_seconds=60)
+
     user = db.query(User).filter(User.email == payload.email).first()
     if not user or not verify_password(payload.password, user.password_hash):
         raise HTTPException(
@@ -66,6 +84,7 @@ def login(payload: AuthPayload, response: Response, db: Session = Depends(get_db
         )
 
     set_session_cookie(response, user.id)
+    record_audit_event(db, user.id, "auth.login", request, target_label=user.email)
     return AuthUserResponse(id=str(user.id), email=user.email)
 
 

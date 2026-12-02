@@ -30,6 +30,7 @@ class DownloadLogItem(BaseModel):
     allowed: bool
     reason: str
     client_label: str
+    client_ip: Optional[str]
     user_agent: Optional[str]
     created_at: datetime
 
@@ -106,7 +107,7 @@ def get_owner_analytics(
         .join(ShareLink, DownloadEvent.share_id == ShareLink.id)
         .join(FileRecord, ShareLink.file_id == FileRecord.id)
         .filter(ShareLink.owner_id == current_user.id)
-        .order_by(DownloadEvent.created_at.desc())
+        .order_by(DownloadEvent.occurred_at.desc())
         .limit(limit)
         .all()
     )
@@ -123,8 +124,9 @@ def get_owner_analytics(
             allowed=ev.allowed,
             reason=ev.reason,
             client_label=_describe_client(ev.user_agent),
+            client_ip=ev.client_ip,
             user_agent=ev.user_agent,
-            created_at=ev.created_at,
+            created_at=ev.occurred_at,
         )
         for ev, sh, fl in rows
     ]
