@@ -3,44 +3,37 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ZipShare — Download File</title>
+  <title>ZipShare — Download file</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <div class="floating-backdrop" aria-hidden="true">
-    <div class="float-chip chip-1">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-        <polyline points="7 10 12 15 17 10" />
-        <line x1="12" y1="15" x2="12" y2="3" />
-      </svg>
-    </div>
-    <div class="float-chip chip-2">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <rect x="3" y="11" width="18" height="11" rx="2" />
-        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-      </svg>
-    </div>
-  </div>
-
-  <main class="container">
+  <main class="share-wrap">
     <header class="topbar">
       <div class="brand">
         <svg class="brand-mark" viewBox="0 0 38 38" fill="none" aria-hidden="true">
-          <rect x="2" y="2" width="34" height="34" rx="11" fill="#e0f0fe" stroke="#2c4c7e" stroke-opacity="0.22" />
-          <path d="M12 14H26L12 24H26" stroke="#2c4c7e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="2" y="2" width="34" height="34" rx="11" fill="#bdefd9" />
+          <path d="M12 14H26L12 24H26" stroke="#0f5c45" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
         <div>
-          <h1>ZipShare</h1>
-          <p class="subtitle">Controlled File Download</p>
+          <h1 style="font-size:1.3rem">ZipShare</h1>
+          <p class="subtitle">Someone shared a file with you</p>
         </div>
       </div>
-      <a href="/" class="btn btn-secondary btn-sm">Owner Dashboard</a>
+      <a href="/" class="btn btn-secondary btn-sm">Owner login</a>
     </header>
 
-    <section id="share-card" class="card reveal">
+    <section id="share-card" class="card reveal" aria-live="polite">
       <p class="muted">Checking share link...</p>
     </section>
+
+    <div class="trust" aria-label="About this link">
+      <span class="badge badge-ok">Stored privately</span>
+      <span class="badge">Short-lived download URL</span>
+      <span class="badge">Rules set by the owner</span>
+    </div>
   </main>
 
   <script src="/static/share.js"></script>
