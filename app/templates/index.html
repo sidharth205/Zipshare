@@ -400,6 +400,27 @@
           </table>
         </div>
       </div>
+      <div class="card">
+        <div class="row-between">
+          <h2>Filters &amp; Trend</h2>
+          <div class="actions-group">
+            <select id="analytics-days-filter" aria-label="Time window">
+              <option value="7">Last 7 days</option>
+              <option value="14" selected>Last 14 days</option>
+              <option value="30">Last 30 days</option>
+            </select>
+            <select id="analytics-status-filter" aria-label="Event status">
+              <option value="all">All attempts</option>
+              <option value="true">Allowed downloads</option>
+              <option value="false">Blocked attempts</option>
+            </select>
+            <button id="export-analytics-csv-btn" type="button" class="btn btn-secondary btn-sm">Download CSV</button>
+          </div>
+        </div>
+        <div id="analytics-chart-wrap" class="chart-wrap">
+          <p class="muted">No trend data yet.</p>
+        </div>
+      </div>
     </section>
   </main>
 

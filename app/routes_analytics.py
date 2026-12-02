@@ -1,6 +1,8 @@
 import re
-from datetime import datetime, timezone
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
 from typing import Optional
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -35,8 +37,15 @@ class DownloadLogItem(BaseModel):
     created_at: datetime
 
 
+class DailyTrendPoint(BaseModel):
+    date: str
+    allowed_count: int
+    blocked_count: int
+
+
 class AnalyticsOverviewResponse(BaseModel):
     summary: AnalyticsSummaryResponse
+    daily_series: list[DailyTrendPoint]
     events: list[DownloadLogItem]
 
 
@@ -76,11 +85,16 @@ def _describe_client(ua: Optional[str]) -> str:
 
 @router.get("/api/analytics", response_model=AnalyticsOverviewResponse)
 def get_owner_analytics(
-    limit: int = Query(default=100, ge=1, le=500),
+    limit: int = Query(default=200, ge=1, le=500),
+    file_id: Optional[UUID] = Query(default=None),
+    share_id: Optional[UUID] = Query(default=None),
+    allowed: Optional[bool] = Query(default=None),
+    days: int = Query(default=14, ge=1, le=90),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(days=days)
 
     files = (
         db.query(FileRecord)
@@ -102,33 +116,66 @@ def get_owner_analytics(
         and (s.max_downloads is None or s.downloads_count < s.max_downloads)
     )
 
-    rows = (
+    query = (
         db.query(DownloadEvent, ShareLink, FileRecord)
         .join(ShareLink, DownloadEvent.share_id == ShareLink.id)
         .join(FileRecord, ShareLink.file_id == FileRecord.id)
-        .filter(ShareLink.owner_id == current_user.id)
-        .order_by(DownloadEvent.occurred_at.desc())
+        .filter(
+            ShareLink.owner_id == current_user.id,
+            DownloadEvent.occurred_at >= cutoff,
+        )
+    )
+    if file_id is not None:
+        query = query.filter(FileRecord.id == file_id)
+    if share_id is not None:
+        query = query.filter(ShareLink.id == share_id)
+    if allowed is not None:
+        query = query.filter(DownloadEvent.allowed == allowed)
+
+    rows = (
+        query.order_by(DownloadEvent.occurred_at.desc())
         .limit(limit)
         .all()
     )
 
     blocked_attempts = sum(1 for ev, _, _ in rows if not ev.allowed)
 
-    events_out = [
-        DownloadLogItem(
-            event_id=str(ev.id),
-            share_id=str(sh.id),
-            file_id=str(fl.id),
-            filename=fl.original_name,
-            custom_filename=sh.custom_filename,
-            allowed=ev.allowed,
-            reason=ev.reason,
-            client_label=_describe_client(ev.user_agent),
-            client_ip=ev.client_ip,
-            user_agent=ev.user_agent,
-            created_at=ev.occurred_at,
+    buckets: dict[str, dict[str, int]] = defaultdict(lambda: {"allowed": 0, "blocked": 0})
+    for day_offset in range(days):
+        day_str = (cutoff + timedelta(days=day_offset + 1)).strftime("%Y-%m-%d")
+        buckets[day_str]  # initialize key
+
+    events_out: list[DownloadLogItem] = []
+    for ev, sh, fl in rows:
+        day_key = ev.occurred_at.astimezone(timezone.utc).strftime("%Y-%m-%d")
+        if ev.allowed:
+            buckets[day_key]["allowed"] += 1
+        else:
+            buckets[day_key]["blocked"] += 1
+
+        events_out.append(
+            DownloadLogItem(
+                event_id=str(ev.id),
+                share_id=str(sh.id),
+                file_id=str(fl.id),
+                filename=fl.original_name,
+                custom_filename=sh.custom_filename,
+                allowed=ev.allowed,
+                reason=ev.reason,
+                client_label=_describe_client(ev.user_agent),
+                client_ip=ev.client_ip,
+                user_agent=ev.user_agent,
+                created_at=ev.occurred_at,
+            )
         )
-        for ev, sh, fl in rows
+
+    daily_series = [
+        DailyTrendPoint(
+            date=d,
+            allowed_count=counts["allowed"],
+            blocked_count=counts["blocked"],
+        )
+        for d, counts in sorted(buckets.items())
     ]
 
     return AnalyticsOverviewResponse(
@@ -139,5 +186,6 @@ def get_owner_analytics(
             total_downloads=total_downloads,
             blocked_attempts=blocked_attempts,
         ),
+        daily_series=daily_series,
         events=events_out,
     )

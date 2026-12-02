@@ -705,3 +705,19 @@ select:focus {
   background: var(--pastel-rose);
   color: var(--pastel-rose-ink);
 }
+.chart-wrap {
+  width: 100%;
+  min-height: 150px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--input-bg);
+}
+
+.chart-legend {
+  display: flex;
+  gap: 16px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-bottom: 8px;
+}

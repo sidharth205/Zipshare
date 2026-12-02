@@ -471,18 +471,30 @@ async function loadAnalytics() {
   const tbody = document.getElementById("analytics-events-body");
   tbody.innerHTML = `<tr><td colspan="4" class="muted">Loading activity...</td></tr>`;
   try {
-    const data = await apiFetch("/api/analytics");
+    const params = new URLSearchParams();
+    if (analyticsDaysFilter && analyticsDaysFilter.value) {
+      params.set("days", analyticsDaysFilter.value);
+    }
+    if (analyticsStatusFilter && analyticsStatusFilter.value !== "all") {
+      params.set("allowed", analyticsStatusFilter.value);
+    }
+    const qs = params.toString() ? `?${params.toString()}` : "";
+    const data = await apiFetch(`/api/analytics${qs}`);
+
     document.getElementById("stat-total-downloads").textContent = data.summary.total_downloads;
     document.getElementById("stat-active-shares").textContent = data.summary.active_shares;
     document.getElementById("stat-total-shares").textContent = data.summary.total_shares;
     document.getElementById("stat-blocked-attempts").textContent = data.summary.blocked_attempts;
 
-    if (!data.events.length) {
+    latestAnalyticsEvents = data.events || [];
+    renderTrendChart(data.daily_series || []);
+
+    if (!latestAnalyticsEvents.length) {
       tbody.innerHTML = `<tr><td colspan="4" class="muted">No download attempts recorded yet.</td></tr>`;
       return;
     }
 
-    tbody.innerHTML = data.events
+    tbody.innerHTML = latestAnalyticsEvents
       .map((ev) => {
         const displayFile = ev.custom_filename ? `${ev.custom_filename} (${ev.filename})` : ev.filename;
         const badge = ev.allowed
@@ -495,6 +507,7 @@ async function loadAnalytics() {
             <td><strong>${escapeHtml(displayFile)}</strong></td>
             <td>
               <div>${escapeHtml(ev.client_label)}</div>
+              ${ev.client_ip ? `<div class="muted mono">IP: ${escapeHtml(ev.client_ip)}</div>` : ""}
               ${ev.user_agent ? `<div class="muted mono">${escapeHtml(ev.user_agent)}</div>` : ""}
             </td>
             <td>${badge}</td>
@@ -503,11 +516,12 @@ async function loadAnalytics() {
       })
       .join("");
   } catch (err) {
+    latestAnalyticsEvents = [];
+    renderTrendChart([]);
     tbody.innerHTML = `<tr><td colspan="4" class="muted">Could not load analytics.</td></tr>`;
     showToast(err.message, true);
   }
 }
-
 async function checkSessionAndLoad() {
   try {
     const me = await apiFetch("/auth/me");
@@ -638,7 +652,6 @@ function renderAllShares() {
 
 function openEditShare(share) {
   syncDatetimeMinConstraints();
-editShareExpiryInput.value = "";
   editShareIdInput.value = share.id;
   editShareSubtitle.textContent = `File: ${share.filename}`;
   document.getElementById("edit-share-expiry").value = "";
@@ -672,6 +685,11 @@ editShareForm.addEventListener("submit", async (e) => {
 
   const dtVal = document.getElementById("edit-share-expiry").value;
   if (dtVal) {
+    const chosenMs = new Date(dtVal).getTime();
+    if (Number.isNaN(chosenMs) || chosenMs <= Date.now()) {
+      showToast("Expiration date and time must be in the future.", true);
+      return;
+    }
     body.expires_at = new Date(dtVal).toISOString();
   }
 
@@ -693,3 +711,86 @@ editShareForm.addEventListener("submit", async (e) => {
     showToast(err.message, true);
   }
 });
+const analyticsDaysFilter = document.getElementById("analytics-days-filter");
+const analyticsStatusFilter = document.getElementById("analytics-status-filter");
+const exportAnalyticsCsvBtn = document.getElementById("export-analytics-csv-btn");
+const analyticsChartWrap = document.getElementById("analytics-chart-wrap");
+
+let latestAnalyticsEvents = [];
+
+analyticsDaysFilter.addEventListener("change", loadAnalytics);
+analyticsStatusFilter.addEventListener("change", loadAnalytics);
+
+exportAnalyticsCsvBtn.addEventListener("click", () => {
+  if (!latestAnalyticsEvents.length) {
+    showToast("No analytics rows to export.", true);
+    return;
+  }
+  const headers = ["timestamp", "file", "custom_filename", "allowed", "reason", "client_label", "client_ip", "user_agent"];
+  const lines = [
+    headers.join(","),
+    ...latestAnalyticsEvents.map((ev) =>
+      [
+        ev.created_at,
+        ev.filename,
+        ev.custom_filename || "",
+        ev.allowed ? "true" : "false",
+        ev.reason,
+        ev.client_label,
+        ev.client_ip || "",
+        ev.user_agent || "",
+      ]
+        .map((val) => `"${String(val).replaceAll('"', '""')}"`)
+        .join(",")
+    ),
+  ];
+  const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `zipshare-analytics-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+function renderTrendChart(series) {
+  if (!series || !series.length) {
+    analyticsChartWrap.innerHTML = `<p class="muted">No activity in this window.</p>`;
+    return;
+  }
+  const maxVal = Math.max(
+    1,
+    ...series.map((pt) => Math.max(pt.allowed_count, pt.blocked_count))
+  );
+  const width = 680;
+  const height = 130;
+  const padX = 12;
+  const colW = (width - padX * 2) / series.length;
+
+  const bars = series
+    .map((pt, idx) => {
+      const x = padX + idx * colW;
+      const allowedH = Math.round((pt.allowed_count / maxVal) * (height - 26));
+      const blockedH = Math.round((pt.blocked_count / maxVal) * (height - 26));
+      const halfW = Math.max(4, colW * 0.34);
+      return `
+        <g>
+          <title>${pt.date}: ${pt.allowed_count} allowed, ${pt.blocked_count} blocked</title>
+          <rect x="${x + 2}" y="${height - 18 - allowedH}" width="${halfW}" height="${allowedH}" rx="2" fill="#2c4c7e" opacity="0.85" />
+          <rect x="${x + 4 + halfW}" y="${height - 18 - blockedH}" width="${halfW}" height="${blockedH}" rx="2" fill="#c94a63" opacity="0.82" />
+          <text x="${x + colW / 2}" y="${height - 3}" text-anchor="middle" font-size="9" fill="#5f697a">${pt.date.slice(5)}</text>
+        </g>
+      `;
+    })
+    .join("");
+
+  analyticsChartWrap.innerHTML = `
+    <div class="chart-legend">
+      <span>● Allowed downloads</span>
+      <span>● Blocked attempts</span>
+    </div>
+    <svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" role="img" aria-label="Daily downloads and blocked attempts">
+      ${bars}
+    </svg>
+  `;
+}
